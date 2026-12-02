@@ -21,7 +21,7 @@ const previous = posts[index + 1];
 const next = posts[index - 1];
 ---
 
-<ArticleLayout title={post.data.title} description={post.data.description} {headings}>
+<ArticleLayout title={post.data.title} description={post.data.description} {headings} tableOfContents>
   <div class="post-card__meta" slot="metadata">
     <time datetime={post.data.pubDate.toISOString()}>{formatDate(post.data.pubDate)}</time>
     <a href={withBase(`/categories/${encodeURIComponent(post.data.category)}/`)}>

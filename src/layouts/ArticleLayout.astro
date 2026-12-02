@@ -1,14 +1,17 @@
 ---
 import type { MarkdownHeading } from 'astro';
+import ArticleTocList from '../components/ArticleTocList.astro';
 import BaseLayout from './BaseLayout.astro';
 
 interface Props {
   title: string;
   description: string;
   headings: MarkdownHeading[];
+  tableOfContents?: boolean;
 }
 
-const { title, description, headings } = Astro.props;
+const { title, description, headings, tableOfContents = false } = Astro.props;
+const tocHeadings = headings.length ? headings : [{ depth: 2, text: '正文', slug: 'article-body' }];
 
 type Difficulty = '简单' | '中等' | '困难';
 
@@ -45,11 +48,15 @@ for (const heading of headings) {
 }
 
 const problemCount = indexGroups.reduce((total, group) => total + group.items.length, 0);
-const showProblemIndex = problemCount >= 12;
+const showProblemIndex = !tableOfContents && problemCount >= 12;
 ---
 
-<BaseLayout {title} {description} article wide={showProblemIndex}>
-  <div class:list={['article-layout', showProblemIndex && 'article-layout--with-index']}>
+<BaseLayout {title} {description} article wide={showProblemIndex || tableOfContents}>
+  <div class:list={[
+    'article-layout',
+    showProblemIndex && 'article-layout--with-index',
+    tableOfContents && 'article-layout--with-toc'
+  ]}>
     {showProblemIndex && (
       <aside class="problem-index" aria-label="题目索引">
         <div class="problem-index__inner">
@@ -82,7 +89,7 @@ const showProblemIndex = problemCount >= 12;
     )}
 
     <div class="article-layout__body">
-      <article class="article">
+      <article class:list={['article', tableOfContents && 'article--with-toc']}>
         <header class="article-header">
           <slot name="metadata" />
           <h1>{title}</h1>
@@ -90,7 +97,16 @@ const showProblemIndex = problemCount >= 12;
           <slot name="tags" />
         </header>
 
-        <div class="prose">
+        {tableOfContents && (
+          <nav class="article-toc" aria-labelledby="article-toc-title">
+            <p id="article-toc-title">文章目录</p>
+            <div class="article-toc__links">
+              <ArticleTocList headings={tocHeadings} />
+            </div>
+          </nav>
+        )}
+
+        <div class="prose" id={tableOfContents && !headings.length ? 'article-body' : undefined}>
           <slot />
         </div>
       </article>
@@ -99,3 +115,78 @@ const showProblemIndex = problemCount >= 12;
     </div>
   </div>
 </BaseLayout>
+
+<style>
+  .article-layout--with-toc {
+    max-width: 1268px;
+    margin-inline: auto;
+    --toc-width: clamp(200px, 19vw, 236px);
+    --toc-gap: clamp(18px, 2.4vw, 32px);
+  }
+
+  .article-toc {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    max-height: min(18rem, 42vh);
+    min-width: 0;
+    margin-bottom: 18px;
+    padding-block-end: 12px;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .article-toc p {
+    margin: 0 4px 7px;
+    color: var(--text);
+    font-size: 0.82rem;
+    font-weight: 750;
+  }
+
+  .article-toc__links {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 3px;
+    scrollbar-width: thin;
+  }
+
+  .article--with-toc > #article-body,
+  .article--with-toc > .prose :global(:is(h1, h2, h3, h4, h5, h6)[id]) {
+    scroll-margin-top: 70px;
+  }
+
+  .article--with-toc > .prose :global(:is(h1, h2, h3, h4, h5, h6):target) {
+    color: var(--accent);
+  }
+
+  @media (min-width: 901px) {
+    .article--with-toc {
+      display: grid;
+      grid-template-columns: var(--toc-width) minmax(0, 1fr);
+      column-gap: var(--toc-gap);
+    }
+
+    .article--with-toc > .article-header {
+      grid-area: 1 / 2;
+    }
+
+    .article--with-toc > .prose {
+      grid-area: 2 / 2;
+    }
+
+    .article-toc {
+      position: sticky;
+      top: 64px;
+      grid-area: 1 / 1 / span 2;
+      align-self: start;
+      max-height: calc(100dvh - 88px);
+      margin-bottom: 0;
+      padding-block-end: 0;
+      padding-inline-end: 14px;
+      border-block-end: 0;
+      border-inline-end: 1px solid var(--border);
+    }
+
+    .article-layout--with-toc :global(.post-nav) {
+      margin-inline-start: calc(var(--toc-width) + var(--toc-gap));
+    }
+  }
+</style>
